@@ -1,0 +1,211 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// 2. Address (The "Address Book")
+// This is strictly for SAVING addresses to the user's profile for future use.
+enum Role {
+  CUSTOMER
+  SELLER
+  ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id            String    @id @default(uuid())
+  name          String
+  email         String
+  emailVerified Boolean   @default(false)
+  image         String?
+  sessions      Session[]
+  accounts      Account[]
+  role          Role      @default(CUSTOMER)
+  phone         String?
+  isBanned      Boolean?  @default(false)
+
+  // RELATIONS
+  addresses Address[]
+  orders    Order[]
+  reviews   Review[]
+  medicines Medicine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Address {
+  id      String  @id @default(uuid())
+  title   String // e.g. "Home", "Office"
+  street  String
+  city    String
+  state   String?
+  zip     String
+  country String
+
+  // “Deliver to my default address”
+  isDefault Boolean @default(false)
+
+  // RELATION: Belongs to one User
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// 3. Order
+// Represents a finalized purchase
+
+model Order {
+  id              String      @id @default(uuid())
+  totalAmount     Decimal     @db.Decimal(10, 2)
+  status          OrderStatus @default(PLACED)
+  // ⚠️ SNAPSHOT: We store the address as a STRING here.
+  // We do NOT link to the Address table ID.
+  // Why? If the user changes their "Home" address in the future,
+  // this past order should not change. It must remain historically accurate.
+  shippingAddress String // RELATION: Belongs to one User
+  customerId      String
+  customer        User        @relation(fields: [customerId], references: [id])
+
+  // RELATION: Order Contains many items
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId])
+}
+
+// 4. OrderItem
+// Links an Order to a Medicine (Many-to-Many)
+
+model OrderItem {
+  id         String   @id @default(uuid())
+  quantity   Int
+  price      Decimal  @db.Decimal(10, 2)// Store the price AT THE TIME OF PURCHASE
+  // RELATIONS
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id])
+  medicineId String
+  medicine   Medicine @relation(fields: [medicineId], references: [id])
+  
+  @@index([orderId])
+  @@index([medicineId])
+}
+
+// 5. Medicine
+// Inventory managed by Sellers
+
+model Medicine {
+  id           String   @id @default(uuid())
+  name         String
+  description  String
+  price        Decimal  @db.Decimal(10, 2)
+  stock        Int
+  manufacturer String
+  imageUrl     String?
+  // RELATIONS
+  categoryId   String
+  category     Category @relation(fields: [categoryId], references: [id])
+  sellerId     String
+  seller       User     @relation(fields: [sellerId], references: [id])
+
+  orderItems OrderItem[]
+  reviews    Review[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([categoryId])
+  @@index([sellerId])
+}
+
+// 6. Category
+model Category {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  medicines Medicine[]
+}
+
+// 7. Review
+model Review {
+  id         String   @id @default(uuid())
+  rating     Int
+  comment    String?
+  // RELATIONS
+  customerId String
+  customer   User     @relation(fields: [customerId], references: [id])
+  medicineId String
+  medicine   Medicine @relation(fields: [medicineId], references: [id])
+
+  createdAt DateTime @default(now())
+  @@unique([customerId, medicineId])
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
