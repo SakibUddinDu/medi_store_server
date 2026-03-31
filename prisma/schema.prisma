@@ -29,6 +29,17 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum Icon {
+  Pill
+  Heart
+  Brain
+  Eye
+  Bone
+  Baby
+  Leaf
+  Sparkles
+}
+
 model User {
   id            String    @id @default(uuid())
   name          String
@@ -71,6 +82,7 @@ model Address {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@map("address")
 }
 
 // 3. Order
@@ -95,6 +107,7 @@ model Order {
   updatedAt DateTime @updatedAt
 
   @@index([customerId])
+  @@map("order")
 }
 
 // 4. OrderItem
@@ -112,6 +125,8 @@ model OrderItem {
   
   @@index([orderId])
   @@index([medicineId])
+  @@map("order_item")
+
 }
 
 // 5. Medicine
@@ -138,13 +153,17 @@ model Medicine {
 
   @@index([categoryId])
   @@index([sellerId])
+  @@map("medicine")
 }
 
 // 6. Category
 model Category {
   id        String     @id @default(uuid())
   name      String     @unique
+  icon      Icon       @default(Pill)
+
   medicines Medicine[]
+  @@map("category")
 }
 
 // 7. Review
@@ -160,6 +179,7 @@ model Review {
 
   createdAt DateTime @default(now())
   @@unique([customerId, medicineId])
+  @@map("review")
 }
 
 model Session {

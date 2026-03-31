@@ -27,6 +27,7 @@ const authMiddleware = (...roles: UserRole[]) => {
         headers: req.headers as any,
       });
 
+      console.log(session)
       // Raw session role might be in different casing (e.g., 'SELLER') from provider
       const rawRole = (session?.user?.role as string) || '';
       const normalizedRole = rawRole.toLowerCase();

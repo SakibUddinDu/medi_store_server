@@ -1,8 +1,11 @@
+
+import { Icon } from "../../../generated/prisma";
 import { prisma } from "../../lib/prisma";
 
-export async function createCategory(name: string) {
+export async function createCategory(name: string, icon: Icon) {
+  console.log(name, icon)
   return prisma.category.create({
-    data: { name }
+    data: { name, icon }
   });
 }
 
